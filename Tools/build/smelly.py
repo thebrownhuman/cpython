@@ -168,6 +168,13 @@ def main():
     if LDLIBRARY != LIBRARY:
         libraries.append(Library(LDLIBRARY, is_dynamic=True))
 
+    # static library of the bundled Expat: Modules/expat/pyexpatns.h must
+    # rename every global symbol, or a static link next to another libexpat
+    # clashes
+    LIBEXPAT_A = sysconfig.get_config_var('LIBEXPAT_A')
+    if LIBEXPAT_A and pathlib.Path(LIBEXPAT_A).exists():
+        libraries.append(Library(pathlib.Path(LIBEXPAT_A), is_dynamic=False))
+
     # Check extension modules like _ssl.cpython-310d-x86_64-linux-gnu.so
     libraries.extend(get_extension_libraries())
 

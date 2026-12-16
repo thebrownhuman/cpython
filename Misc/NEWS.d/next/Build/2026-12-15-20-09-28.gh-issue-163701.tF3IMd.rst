@@ -1,0 +1,4 @@
+Prefix the remaining global symbols of the bundled Expat library with
+``PyExpat_``, so that a static link of Python no longer clashes with another
+copy of libexpat. :file:`Tools/build/smelly.py` now also checks
+:file:`Modules/expat/libexpat.a`.
