@@ -220,7 +220,14 @@ def _deepcopy_frozendict(x, memo, deepcopy=deepcopy):
 d[frozendict] = _deepcopy_frozendict
 
 def _deepcopy_method(x, memo): # Copy instance methods
-    return type(x)(x.__func__, deepcopy(x.__self__, memo))
+    y = deepcopy(x.__self__, memo)
+    # Copying __self__ may have copied the method already, if it refers
+    # back to it.
+    try:
+        return memo[id(x)]
+    except KeyError:
+        pass
+    return type(x)(x.__func__, y)
 d[types.MethodType] = _deepcopy_method
 
 def _deepcopy_proxy(x, memo, deepcopy=deepcopy):
@@ -251,6 +258,12 @@ def _reconstruct(x, memo, func, args,
     deep = memo is not None
     if deep and args:
         args = [deepcopy(arg, memo) for arg in args]
+        # Copying the arguments may have copied x already, if x is reachable
+        # from them.
+        try:
+            return memo[id(x)]
+        except KeyError:
+            pass
     y = func(*args)
     if deep:
         memo[id(x)] = y

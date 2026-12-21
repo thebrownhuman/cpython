@@ -1,0 +1,3 @@
+:func:`copy.deepcopy` now keeps cyclic references intact for objects that are
+rebuilt from their constructor arguments, such as named tuples, and for bound
+methods whose instance refers back to the method.

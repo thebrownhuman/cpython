@@ -1,5 +1,6 @@
 """Unit tests for the copy module."""
 
+import collections
 import copy
 import copyreg
 import weakref
@@ -697,6 +698,28 @@ class TestCopy(unittest.TestCase):
         self.assertIsNot(y, x)
         self.assertIs(y.foo, y)
 
+    @support.skip_if_huge_c_stack()
+    def test_reconstruct_reflexive_args(self):
+        # x is reachable from the arguments returned by __reduce__().
+        class C:
+            def __init__(self, children):
+                self.children = children
+            def __reduce__(self):
+                return (C, (self.children,))
+        x = C([])
+        x.children.append(x)
+        y = copy.deepcopy(x)
+        self.assertIsNot(y, x)
+        self.assertIsNot(y.children, x.children)
+        self.assertIs(y.children[0], y)
+
+        Node = collections.namedtuple('Node', 'children')
+        x = Node([])
+        x.children.append(x)
+        y = copy.deepcopy(x)
+        self.assertIsNot(y, x)
+        self.assertIs(y.children[0], y)
+
     # Additions for Python 2.3 and pickle protocol 2
 
     def test_reduce_4tuple(self):
@@ -968,6 +991,17 @@ class TestCopy(unittest.TestCase):
         self.assertEqual(g.m, g.b)
         self.assertIs(g.b.__self__, g)
         g.b()
+
+    def test_deepcopy_reflexive_bound_method(self):
+        class Foo:
+            def m(self):
+                pass
+        f = Foo()
+        x = f.m
+        f.b = x
+        y = copy.deepcopy(x)
+        self.assertIsNot(y.__self__, f)
+        self.assertIs(y.__self__.b, y)
 
     def test_deepcopy_memo_none_result(self):
         # Objects whose deepcopy result is None must still be memoized.
