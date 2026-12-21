@@ -9193,6 +9193,27 @@ class TypedDictTests(BaseTestCase):
         self.assertEqual(A[str].__parameters__, ())
         self.assertEqual(A[str].__args__, (str,))
 
+    def test_pep695_generic_typeddict_string_annotations(self):
+        class A[T](TypedDict):
+            a: "T"
+
+        class B[U](A):
+            b: "U"
+
+        class C[T](A):
+            c: "T"
+
+        T_A, = A.__type_params__
+        U, = B.__type_params__
+        T_C, = C.__type_params__
+        self.assertIs(A.__annotations__['a'].__owner__, A)
+        self.assertIs(A.__annotations__['a'].evaluate(), T_A)
+        self.assertEqual(get_type_hints(A), {'a': T_A})
+        self.assertEqual(get_type_hints(B), {'a': T_A, 'b': U})
+        hints = get_type_hints(C)
+        self.assertIs(hints['a'], T_A)
+        self.assertIs(hints['c'], T_C)
+
     def test_generic_inheritance(self):
         class A(TypedDict, Generic[T]):
             a: T
@@ -9534,7 +9555,7 @@ class TypedDictTests(BaseTestCase):
         class Y(TypedDict):
             a: None
             b: "int"
-        fwdref = EqualToForwardRef('int', module=__name__)
+        fwdref = EqualToForwardRef('int', module=__name__, owner=Y)
         self.assertEqual(Y.__annotations__, {'a': type(None), 'b': fwdref})
         self.assertEqual(Y.__annotate__(annotationlib.Format.FORWARDREF), {'a': type(None), 'b': fwdref})
 

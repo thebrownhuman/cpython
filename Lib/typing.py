@@ -461,15 +461,21 @@ def _eval_type(t, globalns, localns, type_params, *, recursive_guard=frozenset()
         if prefer_fwd_module and t.__forward_module__ is not None:
             globalns = None
             # If there are type params on the owner, we need to add them back, because
-            # annotationlib won't.
-            if owner_type_params := getattr(owner, "__type_params__", None):
+            # annotationlib won't. Prefer the owner recorded on the forward reference:
+            # an inherited TypedDict field belongs to the base that declared it.
+            fwd_owner = t.__owner__ if t.__owner__ is not None else owner
+            if owner_type_params := getattr(fwd_owner, "__type_params__", None):
                 globalns = getattr(
                     sys.modules.get(t.__forward_module__, None), "__dict__", None
                 )
                 if globalns is not None:
                     globalns = dict(globalns)
+                    if localns is not None:
+                        localns = dict(localns)
                     for type_param in owner_type_params:
                         globalns[type_param.__name__] = type_param
+                        if localns is not None:
+                            localns.pop(type_param.__name__, None)
         return evaluate_forward_ref(t, globals=globalns, locals=localns,
                                     type_params=type_params, owner=owner,
                                     _recursive_guard=recursive_guard, format=format)
@@ -3286,7 +3292,8 @@ class _TypedDictMeta(type):
                     own_annotate, format, owner=tp_dict)
                 if format != annotationlib.Format.STRING:
                     own = {
-                        n: _type_check(tp, msg, module=tp_dict.__module__)
+                        n: _type_check(tp, msg, owner=tp_dict,
+                                       module=tp_dict.__module__)
                         for n, tp in own.items()
                     }
             elif format == annotationlib.Format.STRING:
